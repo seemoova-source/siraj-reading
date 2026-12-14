@@ -17,10 +17,11 @@ small{color:#a99f86}
 <p><small id="ver"></small></p>
 <script>
 (function(){
-  var R='seemoova-source/siraj-reading', P='sarrab-v';
-  var fb='https://github.com/'+R+'/releases?q='+P;
-  function key(t){return t.slice(P.length).split('.').map(function(x){return parseInt(x,10)||0})}
-  function gt(a,b){for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
+  var R='seemoova-source/siraj-reading';
+  var TAG=/^sarrab-(android-)?v(\d+)\.(\d+)\.(\d+)$/;
+  var fb='https://github.com/'+R+'/releases?q=sarrab-v';
+  function ver(t){var m=TAG.exec(t);return m?[+m[2],+m[3],+m[4]]:null}
+  function gt(a,b){for(var i=0;i<3;i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0)}return false}
   function page(n,acc){
     return fetch('https://api.github.com/repos/'+R+'/releases?per_page=100&page='+n,{headers:{Accept:'application/vnd.github+json'}})
       .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
@@ -29,19 +30,26 @@ small{color:#a99f86}
   function fail(){document.getElementById('st').textContent='تعذّر جلب الإصدار تلقائيًا. افتح قائمة إصدارات سَراب:';
     document.getElementById('btns').innerHTML='<a class="b main" href="'+fb+'">إصدارات سَراب</a>'}
   page(1,[]).then(function(all){
-    var best=null;
-    all.forEach(function(r){if(r.draft||r.prerelease||r.tag_name.indexOf(P)!==0)return;if(!best||gt(key(r.tag_name),key(best.tag_name)))best=r});
-    if(!best)return fail();
-    var apk=null,win=null;
-    best.assets.forEach(function(a){if(/\.apk$/i.test(a.name))apk=a;if(/win.*\.zip$/i.test(a.name))win=a});
+    var bestWin=null,bestApk=null,winVer=null,apkVer=null;
+    all.forEach(function(r){
+      if(r.draft||r.prerelease)return;
+      var v=ver(r.tag_name); if(!v)return;
+      (r.assets||[]).forEach(function(a){
+        if(/win.*\.zip$/i.test(a.name)&&(!winVer||gt(v,winVer))){winVer=v;bestWin=a}
+        if(/\.apk$/i.test(a.name)&&(!apkVer||gt(v,apkVer))){apkVer=v;bestApk=a}
+      });
+    });
+    if(!bestWin&&!bestApk)return fail();
     var android=/Android/i.test(navigator.userAgent), isWin=/Windows/i.test(navigator.userAgent);
-    var h='';
     function btn(a,t,m){return a?'<a class="b'+(m?' main':'')+'" href="'+a.browser_download_url+'">'+t+'</a>':''}
-    if(android){h=btn(apk,'تحميل لأندرويد (APK)',1)+btn(win,'نسخة ويندوز',0)}else{h=btn(win,'تحميل لويندوز (zip)',isWin||!android)+btn(apk,'تحميل لأندرويد (APK)',0)}
-    h+='<a class="b" href="'+best.html_url+'">صفحة الإصدار</a>';
+    var h='';
+    if(android){h=btn(bestApk,'تحميل لأندرويد (APK)',1)+btn(bestWin,'نسخة ويندوز',0)}
+    else{h=btn(bestWin,'تحميل لويندوز (zip)',isWin||!android)+btn(bestApk,'تحميل لأندرويد (APK)',0)}
+    h+='<a class="b" href="https://github.com/'+R+'/releases?q=sarrab-v">كل الإصدارات</a>';
     document.getElementById('st').textContent='آخر إصدار جاهز للتحميل';
     document.getElementById('btns').innerHTML=h;
-    document.getElementById('ver').textContent=best.tag_name.slice(P.length)+' · '+best.name;
+    var wv=winVer?winVer.join('.'):'', av=apkVer?apkVer.join('.'):'';
+    document.getElementById('ver').textContent = (wv&&av) ? (wv===av ? wv+' · ويندوز وأندرويد' : 'ويندوز '+wv+' · أندرويد '+av) : (wv?'ويندوز '+wv:'أندرويد '+av);
   }).catch(fail);
 })();
 </script></main></body></html>
